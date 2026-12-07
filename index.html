@@ -84,6 +84,9 @@
   .history .chips.miss span{background:#f7e6e3;color:var(--red)}
   .history .hdel{display:none;margin-top:8px;font:inherit;font-size:13px;border:0;background:none;color:var(--red);cursor:pointer;text-decoration:underline}
   body.admin .history .hdel{display:inline}
+  body.admin .history .chips span{cursor:pointer}
+  .history .ahint{display:none;font-size:13px;color:var(--gold);margin-top:6px}
+  body.admin .history .ahint{display:block}
   .done-all{display:none;text-align:center;background:#fff6df;border:1px solid #ecd9a6;border-radius:14px;padding:12px;margin-bottom:10px;color:#7a5d17;font-weight:700}
 </style>
 </head>
@@ -318,6 +321,18 @@ function renderMe(people) {
   }
 }
 
+const openDays = new Set();
+function moveInHistory(e, name, toDone) {
+  const order = sortedPeople().map(p => p.name);
+  const rank = (x) => { const i = order.indexOf(x); return i < 0 ? 1e9 : i; };
+  let done = (e.done || []).filter(x => x !== name);
+  let missed = (e.missed || []).filter(x => x !== name);
+  (toDone ? done : missed).push(name);
+  done.sort((a, b) => rank(a) - rank(b)); missed.sort((a, b) => rank(a) - rank(b));
+  store.update({ ["history/" + e.k + "/done"]: done, ["history/" + e.k + "/missed"]: missed });
+  toast(toDone ? `✅ ${name} — انحسب في اليوم ${arNum(e.day)}` : `أُلغيت علامة ${name} من اليوم ${arNum(e.day)}`);
+}
+
 function renderHistory() {
   const entries = Object.entries(state.history || {})
     .map(([k, e]) => ({ k, ...e })).sort((a, b) => (b.day || 0) - (a.day || 0));
@@ -327,6 +342,8 @@ function renderHistory() {
     const done = e.done || [], missed = e.missed || [];
     const total = done.length + missed.length;
     const d = document.createElement("details");
+    if (openDays.has(e.k)) d.open = true;
+    d.addEventListener("toggle", () => d.open ? openDays.add(e.k) : openDays.delete(e.k));
     const sm = document.createElement("summary");
     const t = document.createElement("span"); t.className = "t";
     t.textContent = "اليوم " + arNum(e.day) + (e.wird ? " — " + e.wird : "");
@@ -337,15 +354,22 @@ function renderHistory() {
     n.textContent = arNum(done.length) + "/" + arNum(total);
     sm.append(t, n); d.append(sm);
     const body = document.createElement("div"); body.className = "body";
-    const mk = (title, arr, cls) => {
+    const mk = (title, arr, cls, toDone) => {
       if (!arr.length) return;
       const b = document.createElement("b"); b.textContent = title; body.append(b);
       const c = document.createElement("div"); c.className = "chips" + (cls ? " " + cls : "");
-      arr.forEach(x => { const s = document.createElement("span"); s.textContent = x; c.append(s); });
+      arr.forEach(x => {
+        const s = document.createElement("span"); s.textContent = x;
+        s.onclick = () => { if (isAdmin) moveInHistory(e, x, toDone); };
+        c.append(s);
+      });
       body.append(c);
     };
-    mk("✅ خلّصوا (" + arNum(done.length) + ")", done);
-    mk("⏳ ما خلّصوا (" + arNum(missed.length) + ")", missed, "miss");
+    mk("✅ خلّصوا (" + arNum(done.length) + ")", done, "", false);
+    mk("⏳ ما خلّصوا (" + arNum(missed.length) + ")", missed, "miss", true);
+    const ah = document.createElement("div"); ah.className = "ahint";
+    ah.textContent = "اضغط على أي اسم لنقله بين (خلّصوا) و(ما خلّصوا)";
+    body.append(ah);
     if (!missed.length) { const b = document.createElement("b"); b.textContent = "الكل خلّص 🌿"; body.append(b); }
     const del = document.createElement("button"); del.className = "hdel"; del.textContent = "حذف هذا اليوم من السجل";
     del.onclick = () => confirmBox("حذف اليوم " + arNum(e.day) + " من السجل؟", () => store.remove("history/" + e.k));
