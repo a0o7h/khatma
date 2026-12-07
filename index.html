@@ -131,6 +131,10 @@
       <button class="btn ghost" id="saveWird">حفظ</button>
     </div>
     <div class="field">
+      <input type="number" id="dayInput" min="1" inputmode="numeric" placeholder="رقم اليوم" style="flex:1;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;min-width:0">
+      <button class="btn ghost" id="saveDay">حفظ رقم اليوم</button>
+    </div>
+    <div class="field">
       <input type="text" id="newName" placeholder="إضافة اسم جديد">
       <button class="btn" id="addName">إضافة</button>
     </div>
@@ -267,6 +271,7 @@ function render() {
   $("barFill").style.width = people.length ? (done / people.length * 100) + "%" : "0";
   $("doneAll").style.display = people.length && done === people.length ? "block" : "none";
   $("hint").textContent = isAdmin ? "اضغط على أي اسم لوضع/إزالة ✅ — ▲▼ للترتيب و ✕ للحذف" : "اضغط على اسمك لوضع ✅";
+  if (isAdmin && document.activeElement !== $("dayInput")) $("dayInput").value = state.day;
   if (isAdmin && document.activeElement !== $("wirdInput")) $("wirdInput").value = state.wird || "";
 
   const list = $("list"); list.innerHTML = "";
@@ -405,6 +410,11 @@ function move(people, i, dir) {
 {
   $("saveWird").onclick = () => { store.write("wird", $("wirdInput").value.trim()); toast("تم حفظ ورد اليوم"); };
   $("addName").onclick = addName;
+  $("saveDay").onclick = () => {
+    const n = parseInt($("dayInput").value, 10);
+    if (!n || n < 1) return toast("اكتب رقم صحيح");
+    store.write("day", n); toast("صار اليوم " + arNum(n));
+  };
   $("newName").addEventListener("keydown", e => { if (e.key === "Enter") addName(); });
   $("nextDay").onclick = () => {
     const nextWird = bumpWird(state.wird);
@@ -415,7 +425,7 @@ function move(people, i, dir) {
         done: people.filter(p => state.checks[p.id]).map(p => p.name),
         missed: people.filter(p => !state.checks[p.id]).map(p => p.name),
       };
-      store.update({ ["history/d" + state.day]: entry, day: state.day + 1, checks: null, wird: nextWird });
+      store.update({ ["history/d" + state.day + "_" + Date.now().toString(36)]: entry, day: state.day + 1, checks: null, wird: nextWird });
       toast("بدأ يوم جديد");
     });
   };
